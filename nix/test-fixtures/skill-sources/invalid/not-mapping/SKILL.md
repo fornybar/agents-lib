@@ -1,0 +1,4 @@
+---
+- name: not-mapping
+- description: Frontmatter list fixture
+---
