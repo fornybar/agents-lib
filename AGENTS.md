@@ -15,3 +15,5 @@
 ## Rules
 - Keep the wrappers free of any company or provider-specific configuration: consumers add that through `configuration.apply` or their own flake.
 - Preserve existing option names, env var names and CLI flag names exactly.
+- Commit messages and PR titles are conventional commits (`feat:`, `fix:`, `docs:` and so on). release-please reads them from `main` to cut releases, so a wrong type makes a wrong version. A `fix(deps):` is an update of the pinned `llm-agents`.
+- Do not edit `CHANGELOG.md`, `version.txt` or `.release-please-manifest.json` by hand; the release pull request owns them.

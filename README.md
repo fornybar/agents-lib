@@ -255,6 +255,28 @@ turn telemetry back on.
 - CI tests `x86_64-linux` only. `aarch64-linux` and `aarch64-darwin` are
   built from the same code but untested.
 
+## Releases
+
+Releases follow [semantic versioning](https://semver.org) and are cut from
+[conventional commits](https://www.conventionalcommits.org). Pull requests are
+squash-merged, so the PR title is the commit message and must be a
+conventional commit (a check enforces it):
+
+| Title starts with | Release |
+| --- | --- |
+| `feat:` | minor (`0.1.0` to `0.2.0`) |
+| `fix:`, `perf:` | patch |
+| `feat!:` or a `BREAKING CHANGE:` footer | minor while the version is below 1.0, major after |
+| `docs:`, `test:`, `ci:`, `chore:`, `refactor:` | no release |
+
+An update of the pinned `llm-agents` is a `fix(deps):`. A release pull request
+collects the changes since the last tag. Merging it tags `vX.Y.Z` and updates
+`CHANGELOG.md`. Pin a tag to follow releases:
+
+```nix
+agents-lib.url = "github:fornybar/agents-lib/v0.1.0";
+```
+
 ## License
 
 [MIT](LICENSE)
