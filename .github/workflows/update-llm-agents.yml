@@ -1,0 +1,105 @@
+name: Update llm-agents
+
+# Weekly: moves the pinned numtide/llm-agents.nix to its latest revision and
+# opens one pull request when an agent version changes. The pull request merges
+# itself when the checks pass; release-please then collects it into a release.
+# It uses the CI app token because a pull request opened with GITHUB_TOKEN does
+# not start the Check workflow, so auto-merge would never see passing checks.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-llm-agents
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          extra_nix_config: |
+            extra-substituters = https://cache.numtide.com
+            extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+
+      - name: Update the pin and list the agent versions
+        id: update
+        run: |
+          # The ${...} below is Nix interpolation, so the single quotes are intended.
+          # shellcheck disable=SC2016
+          versions() {
+            nix eval --impure --json --expr '
+              let
+                flake = builtins.getFlake (toString ./.);
+                packages = flake.inputs.llm-agents.packages.x86_64-linux;
+              in
+              builtins.mapAttrs (_: name: packages.${name}.version) {
+                "Claude Code" = "claude-code";
+                Codex = "codex";
+                omp = "omp";
+                OpenCode = "opencode";
+                Pi = "pi";
+              }'
+          }
+          versions > before.json
+          nix flake update llm-agents
+          versions > after.json
+
+          # A new llm-agents revision without a new agent version changes nothing
+          # for users, so it does not get a release.
+          if cmp -s before.json after.json; then
+            echo "No agent version changed."
+            git checkout -- flake.lock
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          {
+            echo "Update the pinned \`llm-agents\` to the latest revision."
+            echo
+            jq -rn --slurpfile b before.json --slurpfile a after.json '
+              $b[0] as $before | $a[0] as $after
+              | $after | to_entries[] | select($before[.key] != .value)
+              | "- \(.key) \($before[.key]) -> \(.value)"'
+            echo
+            echo "Only \`flake.lock\` changes. The merge checks run the mock smoke tests for every wrapper."
+          } > pr-body.md
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the pull request
+        id: pr
+        if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: automated/update-llm-agents
+          base: main
+          add-paths: flake.lock
+          commit-message: "fix(deps): update llm-agents"
+          title: "fix(deps): update llm-agents"
+          body-path: pr-body.md
+          delete-branch: true
+
+      - name: Merge when the checks pass
+        if: steps.pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
+        run: gh pr merge "$PR_NUMBER" --auto --squash --repo "$GITHUB_REPOSITORY"
