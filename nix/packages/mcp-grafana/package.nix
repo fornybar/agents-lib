@@ -1,17 +1,17 @@
 { pkgs, ... }:
 pkgs.buildGoModule rec {
   pname = "mcp-grafana";
-  version = "1.5.1";
+  version = "2.10.0";
 
   src = pkgs.fetchFromGitHub {
     owner = "grafana";
     repo = "mcp-grafana";
     rev = "v${version}";
-    hash = "sha256-Lh6wjyyzYebF9sY9MteKOPy3aF3s8FjBr5yirMNglt4=";
+    hash = "sha256-KDYfqG7dFcqzA31qhgITFVAzbf86o/xHom36Owevgls=";
   };
 
   subPackages = [ "cmd/mcp-grafana" ];
-  vendorHash = "sha256-K2pe56Q9jPJ+4YTdMTywhbqj73GiEoYm5kVoBA7bW8U=";
+  vendorHash = "sha256-WPzMjn3vJtvfr6JcG0Sfn4tdltX9TtO4k4K0GjOdcys=";
 
   meta.mainProgram = pname;
 }
