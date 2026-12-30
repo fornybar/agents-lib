@@ -6,7 +6,6 @@ let
     azure-mcp
     icu
     lib
-    makeWrapper
     openssl
     stdenv
     ;
@@ -16,17 +15,19 @@ let
   ];
 in
 azure-mcp.overrideAttrs (old: {
-  nativeBuildInputs = old.nativeBuildInputs ++ [ makeWrapper ];
   buildInputs = old.buildInputs ++ lib.optionals stdenv.hostPlatform.isLinux runtimeLibraries;
 
-  # The current nixpkgs package handles the native archive layout. Keep the
-  # additional runtime libraries required by the .NET host on Linux.
+  # Where azmcp is a .NET single-file app, strip removes its assemblies.
+  dontStrip = true;
+
+  # Not wrapProgram: the server takes its command name from its file name, and
+  # .azure-mcp-wrapped gives an empty name, so the server exits.
   installPhase = ''
     runHook preInstall
 
-    install -Dm755 ./azmcp "$out/bin/azure-mcp"
-    cp -r ./Instrumentation "$out/bin/"
-    wrapProgram "$out/bin/azure-mcp" \
+    install -Dm755 ./azmcp "$out/libexec/azure-mcp/azmcp"
+    cp -r ./Instrumentation "$out/libexec/azure-mcp/"
+    makeWrapper "$out/libexec/azure-mcp/azmcp" "$out/bin/azure-mcp" \
       --prefix PATH : ${lib.makeBinPath [ azure-cli ]} \
       ${lib.optionalString stdenv.hostPlatform.isLinux "--prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibraries}"}
 
